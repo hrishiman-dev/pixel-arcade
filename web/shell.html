@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pixel Arcade: Pong</title>
+<style>
+  body { margin:0; background:#111; color:#ddd; font:14px monospace; text-align:center; }
+  canvas { width:min(96vw, 110vh, 640px); aspect-ratio:4/3; image-rendering:pixelated; border:2px solid #444; background:#000; }
+  h1 { font-size:18px; margin:12px; }
+  p { margin:8px; }
+</style>
+</head>
+<body>
+<h1>PIXEL ARCADE: PONG</h1>
+<canvas id="screen" width="64" height="48"></canvas>
+<p id="status">loading...</p>
+<p>W/S or arrows: move &nbsp; SPACE: start / pause &nbsp; 1 or 2: players &nbsp; R: restart</p>
+<p>2 players: left is W/S, right is arrows. First to 9.</p>
+<script>
+var Module = { onRuntimeInitialized: start };
+
+function start() {
+  const ctx = document.getElementById('screen').getContext('2d');
+  const status = document.getElementById('status');
+  const held = new Set();
+  let running = false, two = false, again = false, last = 0, owed = 0;
+  const STEP = 1000 / 60;
+
+  function restart() { _game_reset(); running = false; }
+  restart();
+
+  addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (['ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
+    held.add(e.code);
+    if (e.repeat) return;
+    if (e.code === 'Space') {
+      if (_game_is_over()) { again = true; running = true; }
+      else running = !running;
+    }
+    if (e.code === 'KeyR') restart();
+    if (e.code === 'Digit1') { two = false; restart(); }
+    if (e.code === 'Digit2') { two = true; restart(); }
+  });
+  addEventListener('keyup', e => held.delete(e.code));
+  addEventListener('blur', () => { held.clear(); running = false; });
+
+  function keys() {
+    const w = held.has('KeyW'), s = held.has('KeyS');
+    const up = held.has('ArrowUp'), down = held.has('ArrowDown');
+    let k = 0;
+    if (w || (!two && up)) k |= 1;
+    if (s || (!two && down)) k |= 2;
+    if (two && up) k |= 4;
+    if (two && down) k |= 8;
+    if (two) k |= 16;
+    if (again) k |= 32;
+    return k;
+  }
+
+  function loop(now) {
+    owed += Math.min(now - (last || now), 100);
+    last = now;
+    while (owed >= STEP) {
+      if (running) { _game_frame(keys()); again = false; }
+      owed -= STEP;
+    }
+    const p = _game_draw();
+    ctx.putImageData(new ImageData(new Uint8ClampedArray(HEAPU8.buffer, p, 64 * 48 * 4).slice(), 64, 48), 0, 0);
+    let text = (two ? '2 players' : '1 player vs computer') + ' | ';
+    if (_game_is_over()) {
+      const left = _game_score(1) === 9;
+      text += (two ? (left ? 'LEFT WINS' : 'RIGHT WINS') : (left ? 'YOU WIN' : 'COMPUTER WINS')) + ', press SPACE';
+    } else text += running ? 'playing' : 'press SPACE';
+    status.textContent = text;
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+}
+</script>
+{{{ SCRIPT }}}
+</body>
+</html>
