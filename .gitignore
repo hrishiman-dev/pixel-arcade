@@ -1,3 +1,4 @@
 obj_dir/
 pong_test
 *.svg
+.DS_Store
